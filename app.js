@@ -31,7 +31,10 @@ const allPics=async()=>{const[k,v]=[await tx('readonly',o=>o.getAllKeys()),await
 async function boot(){
   try{idb=await open_();for(const[k,b]of await allPics())show(k,b);if(Object.keys(IMG).length)soft()}catch{}
   try{navigator.storage?.persist?.()}catch{}
-  if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+  if('serviceWorker'in navigator){const had=!!navigator.serviceWorker.controller;
+    // новая версия докачалась сразу после запуска: показать её, если ничего не вводят
+    navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had&&performance.now()<20000&&!typing())location.reload()});
+    navigator.serviceWorker.register('sw.js').catch(()=>{})}
 }
 const b64=b=>new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result);f.readAsDataURL(b)});
 const unb64=u=>{const[h,d]=u.split(','),a=atob(d),n=new Uint8Array(a.length);for(let i=0;i<a.length;i++)n[i]=a.charCodeAt(i);return new Blob([n],{type:/image\/(jpeg|png|webp)/.exec(h)?.[0]||'image/jpeg'})};
@@ -102,7 +105,31 @@ const tips=()=>{const pk=Object.keys(IMG).some(k=>k.startsWith('p_')),b=load('gy
   if(!alone())return `<section class="w"><div class="panel"><h2>Поставь приложение на телефон</h2>${ask?'<p style="margin:6px 0 12px">Появится иконка, и всё будет работать без интернета.</p><button class="btn" data-a="inst">Установить</button>':`<ol><li>${ios?'Открой эту страницу в Safari и нажми «Поделиться»':'Открой эту страницу в Chrome и нажми ⋮ вверху'}.</li><li>Выбери «${ios?'На экран „Домой“':'Добавить на главный экран'}».</li><li>Дальше открывай приложение через иконку.</li></ol>`}<p class="dim sm">Записывай тренировки уже в приложении с иконки: ${ios?'на iPhone записи из браузера туда не попадают':'так они надёжнее хранятся'}.</p></div></section>`;
   if(!pk&&!n)return `<section class="w"><div class="panel"><h2>Есть файл с фото или копией?</h2><p style="margin:6px 0 12px">Загрузи его один раз, и появятся фотографии тренажёров и прошлые записи.</p><button class="btn b2" data-a="go" data-v="data">Загрузить файл</button></div></section>`;
   if(n>=3&&(!b||(pd(iso())-pd(b))/864e5>=14))return `<section class="w"><div class="panel"><h2>Сохрани копию записей</h2><p style="margin:6px 0 12px">${b?'Последняя копия была '+dl(b)+'.':'Копии ещё не было.'} Если телефон сломается, записи останутся.</p><button class="btn b2" data-a="go" data-v="data">К сохранению копии</button></div></section>`;return''};
+// восстановление: сколько часов отдыхает мышца после последнего подхода
+const REST={chest:48,back:72,legs:72,shoulders:48,triceps:48,biceps:24,abs:24};
+const loads=()=>{const L={};for(const d of dates().slice(0,8))for(const s of sets(d)){const m=get(s.ex)?.m;if(REST[m]&&!(L[m]>s.t))L[m]=s.t}
+  return Object.fromEntries(Object.entries(REST).map(([m,h])=>{const t=L[m],left=t?t+h*36e5-Date.now():0;return[m,{t,h,left:Math.min(Math.max(left,0),h*36e5),k:Math.min(Math.max(left/(h*36e5),0),1)}]}))};
+const left=ms=>{const m=Math.ceil(ms/6e4),h=Math.floor(m/60);return m<60?m+' мин':h+' ч'+(h<10&&m%60?' '+m%60+' мин':'')};
+const when=t=>{const d=new Date(t+18e6),day=d.toISOString().slice(0,10),hm=d.toISOString().slice(11,16);return(day==iso()?'сегодня':day==shift(iso(),-1)?'вчера':day==shift(iso(),1)?'завтра':dl(day))+' в '+hm};
+// цвет: ярко-красный сразу после нагрузки, к концу отдыха снова серый
+const heat=k=>{if(!k)return'';const a=.14+.86*k,c=(x,y)=>Math.round(x+(y-x)*a);return` style="fill:rgb(${c(176,232)},${c(170,12)},${c(167,24)})"`};
+const BODY='M100 50H110C110 62 114 68 128 72C146 75 157 84 159 102C162 118 164 130 167 146C172 164 176 180 178 200L181 214C184 226 180 236 174 236C168 234 167 224 168 214L165 200C160 184 154 168 151 152L145 128C143 146 139 160 138 176C139 192 145 204 146 222C148 250 143 276 139 296C143 316 140 340 134 368L133 384C141 390 145 396 142 400H120C118 394 120 386 121 380C117 352 115 326 118 300C113 276 106 252 102 226L100 222Z';
+const ARM='M145 110C150 114 156 113 159 109C164 124 165 138 165 148C160 154 154 152 152 148C148 136 145 122 145 110Z',FORE='M153 154C158 158 163 156 167 152C173 170 176 186 177 202L167 203C161 186 155 170 153 154Z',DELT='M130 75C147 75 157 86 158 104C153 110 148 110 144 106C143 94 139 84 128 80Z';
+const PARTS=[[['chest','M101 84C112 78 126 79 137 86C143 94 141 108 133 114C122 120 108 118 101 112Z'],['shoulders',DELT],['biceps',ARM],['',FORE],
+  ['abs','M101 121H112Q115 121 115 124V134Q115 137 112 137H101ZM101 139H112Q115 139 115 142V152Q115 155 112 155H101ZM101 157H112Q115 157 115 160V170Q115 173 112 173H101ZM101 175H114C114 190 109 204 101 214ZM119 122C127 120 135 117 140 119C137 140 135 160 135 178L119 188Z'],
+  ['legs','M122 210C134 202 143 208 144 224C146 250 142 272 136 288C128 282 122 250 122 210ZM118 214C116 240 122 268 130 290C122 296 118 290 116 282C110 262 104 244 103 226C108 222 114 218 118 214ZM121 304C128 298 135 298 138 304C141 322 138 344 132 366H124C119 344 118 322 121 304Z']],
+ [['back','M101 56L109 58C112 68 119 74 129 77C125 94 116 112 101 130ZM133 86C141 96 144 108 143 122C140 146 134 162 122 172C112 160 106 146 102 136C116 120 128 104 133 86ZM101 142C108 156 114 168 120 177L117 189L101 194Z'],['shoulders',DELT],['triceps',ARM],['',FORE],
+  ['legs','M101 199C114 190 132 190 141 202C146 218 140 232 126 236C114 238 104 232 101 224ZM104 238C111 243 119 243 125 241L127 290C122 297 118 291 116 282C111 264 106 252 104 238ZM129 240C136 238 142 233 145 228C147 252 142 276 137 291C132 296 130 292 129 288ZM120 300C126 295 129 302 130 312L129 348C122 340 117 322 120 300ZM132 302C138 298 142 306 141 318C140 334 136 348 132 354Z']]];
+const body=(i,L)=>{const h=`<path class="bs" d="${BODY}"/>`+PARTS[i].map(([m,d])=>`<path d="${d}"${m?` data-a="rm" data-v="${m}"${heat(L[m].k)} class="${rm==m?'on':''}"`:''}/>`).join('');
+  return `<figure><svg viewBox="14 0 172 406" role="img" aria-label="${i?'Тело сзади':'Тело спереди'}">${h}<g transform="matrix(-1 0 0 1 200 0)">${h}</g><path class="bs" d="M100 7C113 7 120 17 119 31C118 45 110 57 100 57C90 57 82 45 81 31C80 17 87 7 100 7Z"/></svg><figcaption>${i?'Сзади':'Спереди'}</figcaption></figure>`};
+let rm='';
 const V={
+rest(){const L=loads(),R=Object.keys(REST).sort((a,b)=>L[b].left-L[a].left),B=R.filter(m=>L[m].k),F=R.filter(m=>!L[m].k);
+  return `<header class="top"><div class="w"><h1>Отдых мышц</h1><p>${B.length?'Ещё отдыхают: '+list(B).toLowerCase()+'.':'Все мышцы отдохнули, можно тренировать любую.'}</p></div></header>
+  <section class="w"><div class="panel bd"><div class="two2">${body(0,L)}${body(1,L)}</div><p class="cap2" aria-live="polite">${rm?`<b>${MUS[rm]}</b> ${L[rm].k?'осталось '+left(L[rm].left):'можно тренировать'}`:'Нажми на мышцу, чтобы увидеть время'}</p><div class="lg"><span>отдохнула</span><i></i><span>только что нагрузил</span></div></div></section>
+  ${B.length?`<section class="w"><h2>Сколько осталось</h2><div class="panel rl">${B.map(m=>`<div><b>${MUS[m]}</b><strong>${left(L[m].left)}</strong><span class="rb"><i${heat(L[m].k).replace('fill','background').replace('style="','style="width:'+(L[m].k*100).toFixed(1)+'%;')}></i></span><span class="dim sm">Нагрузка: ${when(L[m].t)}<br>Отдохнёт: ${when(L[m].t+L[m].h*36e5)}</span></div>`).join('')}</div></section>`:''}
+  ${F.length?`<section class="w"><h2>Можно тренировать</h2><div class="mus in fr">${F.map(m=>`<button data-a="gom" data-v="${m}">${MUS[m]}</button>`).join('')}</div></section>`:''}
+  <section class="w"><p class="dim sm">Отсчёт идёт от последнего подхода. Полный отдых: ${Object.entries(REST).map(([m,h])=>MUS[m].toLowerCase()+' '+h+' ч').join(', ')}. Это ориентир: если мышца ещё болит, дай ей больше времени.</p></section>`},
 today(){const t=iso(),i=sel||t,d=dplan(i),P=picks(i),M=musOf(i),X=P.map(get).filter(Boolean),extra=i!=t?[]:[...new Set(sets(t).map(s=>s.ex))].filter(x=>!P.includes(x)&&!hid(t,x)).map(get).filter(Boolean),nx=nextDay();
   const sec=(h,L)=>L.length?`<section class="w"><h2>${h}</h2><div class="cards">${L.map(e=>card(e)).join('')}</div></section>`:'',dn=X.filter(e=>sets(i,e.id).length).length;
   return `<header class="top"><div class="w"><p>${i==t?'Сегодня '+WF[wd()-1].toLowerCase()+', '+dl(t):'План на '+dl(i)+', '+WF[wd(pd(i))-1].toLowerCase()}</p>
@@ -173,6 +200,7 @@ const draft=()=>{if(edit)return;const id=view.slice(3),w=val('w'),r=val('r');if(
 const upSet=(d,s)=>{const k='d_'+d,o=S.docs[k]?.sets||[];put(k,{sets:[...o.filter(x=>x.id!==s.id),{...s,u:Date.now()}].sort((a,b)=>a.t-b.t)})};
 const chg=(i,f)=>{const old=JSON.parse(JSON.stringify(plan())),p=JSON.parse(JSON.stringify(old)),d=p[i]||={m:[],x:[]};f(d,p);if(!d.m.length&&!d.x.length)delete p[i];savePlan(p);return()=>savePlan(old)};
 const A={
+ rm:v=>{rm=rm==v?'':v;draw()},gom:v=>{sel=null;mus=v;leg='';pos.today=0;go('today')},
  async bk(){try{const f=await backup();if(navigator.canShare?.({files:[f]})&&/Android|iPhone|iPad|Mac/.test(navigator.userAgent))await navigator.share({files:[f]});else{const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),6e4)}keep('gymb',iso());draw();toast('Копия готова')}catch(e){if(e?.name!='AbortError')toast('Не получилось сохранить копию')}},
  async inst(){const a=ask;ask=null;await a.prompt();draw()},
  go:v=>{form=null;go(v)},open:v=>go('ex-'+v),back:()=>go(from),day:v=>{sel=v&&v!=iso()?v:null;mus='';draw();scrollTo(0,0)},leg:v=>{const y=scrollY;leg=v;draw();scrollTo(0,y);document.querySelector(`[data-a=leg][data-v="${v}"]`).focus({preventScroll:true})},mus:v=>{mus=v;leg='';draw();scrollTo(0,0)},
@@ -226,7 +254,7 @@ function tick(){if(!T||!$('#tm'))return;const ms=T.end-Date.now(),s=Math.ceil(ms
   if(o&&!T.rang){T.rang=true;keep('gymt',T);try{navigator.vibrate?.([300,120,300])}catch{}}if(-s>600)stopT()}
 setInterval(tick,250);
 let today=iso();function roll(){const t=iso();if(t==today)return;if(sel&&sel<=t)sel=null;if(cd==today){cd=t;month=t.slice(0,7)}today=t;soft()}
-setInterval(roll,5000);document.addEventListener('visibilitychange',()=>{if(!document.hidden){tick();roll()}});
+setInterval(roll,5000);setInterval(()=>{if(view=='rest'&&!document.hidden)draw()},30000);document.addEventListener('visibilitychange',()=>{if(!document.hidden){tick();roll();if(view=='rest')draw()}});
 addEventListener('hashchange',route);
 addEventListener('storage',e=>{if(e.key=='gym1'){S=load('gym1',{docs:{}});soft()}});
 let ask=null;addEventListener('beforeinstallprompt',e=>{e.preventDefault();ask=e;soft()});addEventListener('appinstalled',()=>{ask=null;soft()});
