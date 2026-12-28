@@ -117,7 +117,8 @@ const loads=()=>{const L=Object.fromEntries(Object.entries(REST).map(([m,h])=>[m
       l.k=Math.min(l.k+f*n/FULL,1)}}
   return L};
 const power=n=>n>=FULL?'полная':n>=6?'сильная':n>=3?'средняя':'лёгкая';
-const left=ms=>{const m=Math.ceil(ms/6e4),h=Math.floor(m/60);return m<60?m+' мин':h+' ч'+(h<10&&m%60?' '+m%60+' мин':'')};
+// остаток в днях и часах, неполный час считается целым
+const left=ms=>{const h=Math.ceil(ms/36e5),d=Math.floor(h/24),r=h%24,w=d%10==1&&d%100!=11?'день':d%10>1&&d%10<5&&(d%100<12||d%100>14)?'дня':'дней';return[d&&d+' '+w,(r||!d)&&r+' ч'].filter(Boolean).join(' ')};
 const when=t=>{const d=new Date(t+18e6),day=d.toISOString().slice(0,10),hm=d.toISOString().slice(11,16);return(day==iso()?'сегодня':day==shift(iso(),-1)?'вчера':day==shift(iso(),1)?'завтра':dl(day))+' в '+hm};
 // цвет: ярко-красный сразу после нагрузки, к концу отдыха снова серый
 const heat=k=>{if(!k)return'';const a=.14+.86*k,c=(x,y)=>Math.round(x+(y-x)*a);return` style="fill:rgb(${c(185,232)},${c(180,12)},${c(177,24)})"`};
@@ -149,7 +150,7 @@ let rm='';
 const V={
 rest(){const L=loads(),R=Object.keys(REST).sort((a,b)=>L[b].left-L[a].left||0),B=R.filter(m=>L[m].k),F=R.filter(m=>!L[m].k);
   return `<header class="top"><div class="w"><h1>Отдых мышц</h1><p>${B.length?'Ещё отдыхают: '+list(B).toLowerCase()+'.':'Все мышцы отдохнули, можно тренировать любую.'}</p></div></header>
-  <section class="w"><div class="panel bd"><div class="two2">${body(0,L)}${body(1,L)}</div><p class="cap2" aria-live="polite">${rm?`<b>${MUS[rm]}</b> ${L[rm].k?'осталось '+left(L[rm].left):'можно тренировать'}`:'Нажми на мышцу, чтобы увидеть время'}</p><div class="lg"><span>отдохнула</span><i></i><span>полная нагрузка</span></div></div></section>
+  <section class="w"><div class="panel bd"><div class="two2">${body(0,L)}${body(1,L)}</div><p class="cap2" aria-live="polite">${rm?`<b>${MUS[rm]}</b>${L[rm].left?`<strong>${left(L[rm].left)}</strong><span>осталось до восстановления</span>`:'<strong>Отдохнула</strong><span>можно тренировать</span>'}`:'Нажми на мышцу, чтобы увидеть, сколько ей отдыхать'}</p><div class="lg"><span>отдохнула</span><i></i><span>полная нагрузка</span></div></div></section>
   ${B.length?`<section class="w"><h2>Сколько осталось</h2><div class="panel rl">${B.map(m=>`<div><b>${MUS[m]}</b><strong>${left(L[m].left)}</strong><span class="rb"><i${heat(L[m].k).replace('fill','background').replace('style="','style="width:'+(L[m].left/L[m].h/36e3).toFixed(1)+'%;')}></i></span><span class="dim sm">Нагрузка ${power(L[m].n)}: ${L[m].n} из ${FULL} подходов<br>Последний подход: ${when(L[m].t)}<br>Отдохнёт: ${when(L[m].t+L[m].h*36e5)}</span></div>`).join('')}</div></section>`:''}
   ${F.length?`<section class="w"><h2>Можно тренировать</h2><div class="mus in fr">${F.map(m=>`<button data-a="gom" data-v="${m}">${MUS[m]}</button>`).join('')}</div></section>`:''}
   <section class="w"><p class="dim sm">Ярко-красной мышца становится после 3 упражнений по 3 подхода за день. Больше 3 подходов одного упражнения цвет не добавляют. Отсчёт идёт от последнего подхода. Полный отдых: ${Object.entries(REST).map(([m,h])=>MUS[m].toLowerCase()+' '+h+' ч').join(', ')}. Это ориентир: если мышца ещё болит, дай ей больше времени.</p></section>`},
